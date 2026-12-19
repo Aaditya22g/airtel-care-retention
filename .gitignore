@@ -9,7 +9,6 @@ env/
 
 # Environment variables and secrets
 .env
-.env.*
 
 # IDE and editor files
 .vscode/
