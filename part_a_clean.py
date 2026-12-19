@@ -1,4 +1,3 @@
-
 import hashlib
 import json
 import pandas as pd
@@ -8,6 +7,7 @@ from pathlib import Path
 from part_a_ingest import fetch_all
 from mock_api import MockTicketAPI
 
+import random
 
 DATA = Path("data")
 CLEAN = DATA / "clean"
@@ -659,7 +659,89 @@ def run_cleaning():
 
     return stats, digest
 
+def run_imputation_experiment():
+    """Compare global mean, global median and plan-wise median imputation."""
 
+    df = pd.read_csv(
+        "data/clean/subscribers.csv",
+        dtype=str,
+        keep_default_na=False
+    )
+
+    # Use only subscribers whose original charges were valid.
+    eligible = df[
+        df["monthly_charges_inr_imputed"].str.lower() == "false"
+    ].copy()
+
+    eligible["monthly_charges_inr"] = pd.to_numeric(
+        eligible["monthly_charges_inr"]
+    )
+
+    eligible = eligible.sort_values("subscriber_id").reset_index(drop=True)
+
+    if len(eligible) < 200:
+        raise ValueError("Fewer than 200 eligible subscribers.")
+
+    # Select 200 records deterministically.
+    rng = random.Random(7)
+    hidden_indices = rng.sample(range(len(eligible)), 200)
+
+    hidden = eligible.iloc[hidden_indices].copy()
+    observed = eligible.drop(index=hidden_indices).copy()
+
+    actual_values = hidden["monthly_charges_inr"]
+
+    # Calculate imputation values using only observed records.
+    global_mean = observed["monthly_charges_inr"].mean()
+    global_median = observed["monthly_charges_inr"].median()
+
+    plan_medians = observed.groupby("plan_id")[
+        "monthly_charges_inr"
+    ].median()
+
+    # Strategy 1: Global mean
+    mean_predictions = [global_mean] * len(hidden)
+
+    # Strategy 2: Global median
+    median_predictions = [global_median] * len(hidden)
+
+    # Strategy 3: Plan-wise median
+    plan_predictions = hidden["plan_id"].map(plan_medians)
+
+    # Fallback if a plan has no observed records.
+    plan_predictions = plan_predictions.fillna(global_median)
+
+    results = [
+        {
+            "strategy": "global_mean",
+            "mae_inr": (
+                actual_values - mean_predictions
+            ).abs().mean()
+        },
+        {
+            "strategy": "global_median",
+            "mae_inr": (
+                actual_values - median_predictions
+            ).abs().mean()
+        },
+        {
+            "strategy": "plan_median",
+            "mae_inr": (
+                actual_values - plan_predictions
+            ).abs().mean()
+        }
+    ]
+
+    output = pd.DataFrame(results)
+    Path("outputs").mkdir(exist_ok=True)
+    output.to_csv(
+        "outputs/imputation_experiment.csv",
+        index=False,
+        float_format="%.2f"
+    )
+
+    print("\nImputation experiment results:")
+    print(output.to_string(index=False))
 # ============================================================
 # MAIN EXECUTION
 # ============================================================
@@ -709,3 +791,6 @@ if __name__ == "__main__":
             indent=4
         )
     )
+
+    #imputation experiment
+    run_imputation_experiment()
