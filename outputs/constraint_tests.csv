@@ -1,0 +1,7 @@
+test,status,error
+fk_unknown_plan,PASS,FOREIGN KEY constraint failed
+pk_duplicate,PASS,UNIQUE constraint failed: subscribers.subscriber_id
+unique_phone,PASS,UNIQUE constraint failed: subscribers.phone
+not_null_name,PASS,NOT NULL constraint failed: subscribers.name
+fk_unknown_subscriber,PASS,FOREIGN KEY constraint failed
+default_values,PASS,"country=India, support_calls_30d=0"
