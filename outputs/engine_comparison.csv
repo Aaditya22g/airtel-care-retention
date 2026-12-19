@@ -1,0 +1,7 @@
+query,engine,avg_time_ms,median_time_ms,min_time_ms,repetitions
+q07_top_per_city,SQLite,83.9015,80.8518,28.096,30
+q07_top_per_city,Pandas,53.7193,57.2525,17.9033,30
+q07_top_per_city,DuckDB,20.5118,12.4662,11.6167,30
+q08_usage_trend,SQLite,59.4763,58.3464,56.2593,30
+q08_usage_trend,Pandas,552.5559,513.3492,459.2851,30
+q08_usage_trend,DuckDB,17.4084,17.1327,15.6084,30
