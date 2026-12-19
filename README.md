@@ -92,3 +92,87 @@ All five invalid insert operations were expected to raise `sqlite3.IntegrityErro
 A separate defaults test verified that when the corresponding values were omitted, SQLite automatically assigned `country = 'India'` and `support_calls_30d = 0`.
 
 The results of the constraint tests and defaults verification are recorded in `outputs/constraint_tests.csv`.
+
+## Part C — Statistical Evidence
+
+### C-1. Hypothesis Tests
+
+**T1 — One-sample t-test**
+
+- H0: The population mean ticket resolution time is 24 hours.
+- H1: The population mean ticket resolution time is different from 24 hours.
+- A one-sample t-test is appropriate because we are comparing one sample mean against a specified reference value.
+- Decision: Reject H0. The average resolution time is significantly different from 24 hours.
+
+**T2 — Independent two-sample t-test**
+
+- H0: Weekday and weekend tickets have equal mean resolution times.
+- H1: Weekday and weekend tickets have different mean resolution times.
+- An independent two-sample t-test is appropriate because weekday and weekend tickets are two separate groups, not paired observations.
+- Decision: Fail to reject H0. The data does not provide sufficient evidence of a difference in average resolution time between weekdays and weekends.
+
+**T3 — Paired t-test**
+
+- H0: The mean difference between agent resolution hours before and after is zero.
+- H1: The mean difference is not zero.
+- A paired t-test is appropriate because the before-and-after measurements belong to the same 30 agents.
+- Decision: Reject H0. Agent resolution hours show a statistically significant change after the comparison period.
+
+**T4 — One-way ANOVA**
+
+- H0: The four metro cities have equal mean ticket resolution times.
+- H1: At least one city's mean resolution time is different.
+- One-way ANOVA is appropriate because we are comparing mean resolution times across more than two independent city groups.
+- Decision: Reject H0. Average ticket resolution times differ significantly across the four metro cities.
+
+**T5 — Chi-square test of independence**
+
+- H0: Ticket channel and city are independent.
+- H1: Ticket channel and city are associated.
+- A chi-square test of independence is appropriate because both variables are categorical and we are comparing their frequency distribution rather than their means.
+- Decision: Reject H0. The distribution of ticket channels is associated with the metro city.
+
+### C-2. Type I Error, Power and Sample Size Trade-off
+
+The simulation estimates the Type I error rate when the true mean is 24 hours and statistical power when the true mean is 28 hours.
+
+| True mean | Sample size | Measured rejection rate | Interpretation |
+|---:|---:|---:|---|
+| 24 hours | 40 | 0.0685 | Type I error rate |
+| 28 hours | 40 | 0.2600 | Statistical power |
+| 24 hours | 160 | 0.0555 | Type I error rate |
+| 28 hours | 160 | 0.8915 | Statistical power |
+
+Increasing the sample size from 40 to 160 tickets improves the ability to detect a genuine increase in resolution time. Statistical power rises from approximately 26% to 89.15% when the true mean is 28 hours.
+
+The trade-off is that each study requires 120 additional tickets to be reviewed, increasing the sample size fourfold. The larger sample substantially reduces the chance of missing a meaningful change in resolution performance.
+
+### C-3. Chart Interpretation
+
+**1. City-wise mean resolution time — Bar chart**
+
+- Audience: Care managers and city operations teams.
+- Key message: Hyderabad has the highest average resolution time, approximately 30.1 hours, among the four metro cities.
+- Why this chart: A bar chart makes comparisons of average resolution time across discrete city categories straightforward.
+
+**2. Resolution-time distribution — Histogram**
+
+- Audience: Support operations and process improvement teams.
+- Key message: The 3,492 closed tickets have a median resolution time of 21.9 hours, while the distribution has a long right tail.
+- Why this chart: A histogram shows the frequency distribution, spread and concentration of resolution times, making unusually slow tickets easier to identify.
+
+**3. Subscriber feature correlations — Heatmap**
+
+- Audience: Data science and retention teams.
+- Key message: The heatmap highlights the strongest relationships between numerical subscriber features; the strongest absolute correlation is displayed in the chart title.
+- Why this chart: A correlation heatmap makes positive and negative relationships across multiple numerical features easy to identify and compare.
+
+### C-4. Outlier Review Trade-off
+
+The 1.5 × IQR upper-fence rule is recommended for flagging unusually slow tickets for manual review. It identifies 160 tickets and provides a reasonable balance between identifying slow cases and keeping the review workload manageable.
+
+A stricter 3 × IQR rule identifies only 34 tickets. Although this reduces the review workload, it would miss 126 tickets identified by the 1.5 × IQR rule.
+
+A looser 1 × IQR rule identifies 254 tickets, adding 94 more tickets than the 1.5 × IQR rule. This may catch additional moderately slow cases but increases the manual review workload.
+
+Therefore, the 1.5 × IQR rule is a practical starting point for prioritising unusually slow tickets for investigation.
