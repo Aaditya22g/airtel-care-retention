@@ -1,0 +1,7 @@
+comparison,sqlite_rows,pandas_rows,columns_match,values_match,passed
+q02_plan_summary_sqlite_vs_pandas,7,7,True,True,True
+q03_plan_leftjoin_sqlite_vs_pandas,8,8,True,True,True
+q05_set_operations_sqlite_vs_pandas,1,1,True,True,True
+q07_top_per_city_sqlite_vs_pandas,24,24,True,True,True
+q08_usage_trend_sqlite_vs_pandas,2388,2388,True,False,False
+q07_sqlite_vs_duckdb,24,24,True,True,True
