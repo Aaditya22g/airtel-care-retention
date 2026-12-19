@@ -24,9 +24,8 @@ Thumbs.db
 .coverage
 htmlcov/
 
-# Temporary and log files
+# Temporary
 *.tmp
-*.log
 
 # Local data and generated files
 *.db
