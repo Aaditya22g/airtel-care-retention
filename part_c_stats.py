@@ -12,8 +12,13 @@ AGENTS_FILE = Path("data/agents.csv")
 OUTPUT_DIR = Path("outputs")
 
 
+# =========================================================
+# COMMON DATA LOADING
+# =========================================================
+
 def load_closed_tickets():
     """Load tickets with valid resolution hours."""
+
     tickets = pd.read_csv(DATA_FILE)
 
     closed = tickets[
@@ -22,17 +27,19 @@ def load_closed_tickets():
     ].copy()
 
     closed["resolution_hours"] = pd.to_numeric(
-        closed["resolution_hours"], errors="raise"
+        closed["resolution_hours"],
+        errors="raise"
     ).astype(float)
 
     return closed
 
 
-# ---------------------------------------------------------
+# =========================================================
 # TASK 1: DESCRIPTIVE STATISTICS AND OUTLIERS
-# ---------------------------------------------------------
+# =========================================================
 
 def describe_and_flag_outliers(df):
+
     values = df["resolution_hours"]
 
     descriptive_stats = {
@@ -56,7 +63,7 @@ def describe_and_flag_outliers(df):
         index=False
     )
 
-    # IQR outlier counts
+    # IQR outlier detection
     q1 = values.quantile(0.25)
     q3 = values.quantile(0.75)
     iqr = q3 - q1
@@ -64,6 +71,7 @@ def describe_and_flag_outliers(df):
     outlier_results = []
 
     for k in [1.0, 1.5, 3.0]:
+
         upper_fence = q3 + k * iqr
 
         outlier_results.append({
@@ -72,9 +80,12 @@ def describe_and_flag_outliers(df):
             "count": int((values > upper_fence).sum())
         })
 
-    # Z-score outlier count using population standard deviation
+    # Z-score outlier detection using population standard deviation
     population_std = values.std(ddof=0)
-    z_scores = (values - values.mean()) / population_std
+
+    z_scores = (
+        values - values.mean()
+    ) / population_std
 
     outlier_results.append({
         "method": "z-score",
@@ -99,15 +110,19 @@ def describe_and_flag_outliers(df):
     print(outliers.to_string(index=False))
 
 
-# ---------------------------------------------------------
+# =========================================================
 # TASK 2: SAMPLING AND CENTRAL LIMIT THEOREM
-# ---------------------------------------------------------
+# =========================================================
 
 def sampling_and_clt(df):
+
     values = df["resolution_hours"].to_numpy()
+
     population_mean = values.mean()
 
-    population_city_shares = df["city"].value_counts(normalize=True)
+    population_city_shares = df["city"].value_counts(
+        normalize=True
+    )
 
     # Three sampling methods
     samples = {
@@ -175,7 +190,7 @@ def sampling_and_clt(df):
         index=False
     )
 
-    # CLT simulation: 500 samples, each of size 50
+    # CLT simulation: 500 samples of size 50
     rng = np.random.default_rng(42)
 
     sample_means = [
@@ -223,12 +238,14 @@ def sampling_and_clt(df):
     print(json.dumps(clt_results, indent=4))
 
 
-# ---------------------------------------------------------
+# =========================================================
 # TASK 3: FIVE HYPOTHESIS TESTS
-# ---------------------------------------------------------
+# =========================================================
 
 def run_hypothesis_tests(df):
+
     alpha = 0.05
+
     results = []
 
     def add_result(
@@ -238,6 +255,7 @@ def run_hypothesis_tests(df):
         degrees_of_freedom,
         p_value
     ):
+
         decision = (
             "reject_H0"
             if p_value < alpha
@@ -255,13 +273,14 @@ def run_hypothesis_tests(df):
 
     # -----------------------------------------------------
     # T1: One-sample t-test
-    # H0: Population mean resolution time = 24 hours
-    # H1: Population mean resolution time != 24 hours
+    # H0: Mean resolution time = 24 hours
+    # H1: Mean resolution time != 24 hours
     # -----------------------------------------------------
 
     values = df["resolution_hours"].to_numpy(dtype=float)
 
     n = len(values)
+
     sample_mean = np.mean(values)
     sample_std = np.std(values, ddof=1)
 
@@ -287,7 +306,7 @@ def run_hypothesis_tests(df):
 
     # -----------------------------------------------------
     # T2: Independent two-sample t-test
-    # Weekday versus weekend resolution times
+    # Weekday versus weekend
     # H0: Weekday and weekend means are equal
     # -----------------------------------------------------
 
@@ -298,7 +317,9 @@ def run_hypothesis_tests(df):
         errors="raise"
     )
 
-    weekday_mask = tickets["created_at"].dt.dayofweek < 5
+    weekday_mask = (
+        tickets["created_at"].dt.dayofweek < 5
+    )
 
     weekday = tickets.loc[
         weekday_mask,
@@ -323,10 +344,11 @@ def run_hypothesis_tests(df):
         variance1 / n1 + variance2 / n2
     )
 
-    t_statistic = (mean1 - mean2) / standard_error
+    t_statistic = (
+        (mean1 - mean2) / standard_error
+    )
 
-    # Assignment specifies pooled degrees of freedom,
-    # not Welch-Satterthwaite degrees of freedom.
+    # Use the assignment-specified degrees of freedom
     df_t2 = n1 + n2 - 2
 
     p_value = 2 * stats.t.sf(
@@ -344,8 +366,8 @@ def run_hypothesis_tests(df):
 
     # -----------------------------------------------------
     # T3: Paired t-test
-    # H0: Mean agent resolution time difference = 0
     # Difference = hours_before - hours_after
+    # H0: Mean difference = 0
     # -----------------------------------------------------
 
     agents = pd.read_csv(AGENTS_FILE)
@@ -365,7 +387,11 @@ def run_hypothesis_tests(df):
     n_pairs = len(differences)
 
     mean_difference = np.mean(differences)
-    std_difference = np.std(differences, ddof=1)
+
+    std_difference = np.std(
+        differences,
+        ddof=1
+    )
 
     t_statistic = (
         mean_difference
@@ -451,7 +477,7 @@ def run_hypothesis_tests(df):
         float(p_value)
     )
 
-    # Save all five hypothesis test results
+    # Save results
     hypothesis_tests = pd.DataFrame(
         results,
         columns=[
@@ -473,11 +499,175 @@ def run_hypothesis_tests(df):
     print(hypothesis_tests.to_string(index=False))
 
 
-# ---------------------------------------------------------
+# =========================================================
+# TASK 4: CONFIDENCE INTERVALS
+# =========================================================
+
+def calculate_confidence_intervals(df):
+
+    metro_cities = [
+        "Bengaluru",
+        "Delhi",
+        "Hyderabad",
+        "Mumbai"
+    ]
+
+    results = []
+
+    for city in metro_cities:
+
+        values = df.loc[
+            df["city"] == city,
+            "resolution_hours"
+        ].to_numpy(dtype=float)
+
+        n = len(values)
+
+        mean = np.mean(values)
+
+        sample_std = np.std(
+            values,
+            ddof=1
+        )
+
+        # Two-sided 95% t critical value
+        critical_t = stats.t.ppf(
+            0.975,
+            df=n - 1
+        )
+
+        margin_of_error = (
+            critical_t
+            * sample_std
+            / np.sqrt(n)
+        )
+
+        results.append({
+            "city": city,
+            "n": n,
+            "mean": mean,
+            "ci_low": mean - margin_of_error,
+            "ci_high": mean + margin_of_error
+        })
+
+    confidence_intervals = pd.DataFrame(
+        results,
+        columns=[
+            "city",
+            "n",
+            "mean",
+            "ci_low",
+            "ci_high"
+        ]
+    )
+
+    confidence_intervals.to_csv(
+        OUTPUT_DIR / "confidence_intervals.csv",
+        index=False
+    )
+
+    print("\n95% Confidence Intervals:")
+    print(confidence_intervals.to_string(index=False))
+
+
+# =========================================================
+# TASK 4: SIMULATED ERROR RATES
+# =========================================================
+
+def simulate_error_rates(df):
+
+    # Preserve the original row order
+    population = df["resolution_hours"].to_numpy(
+        dtype=float
+    )
+
+    scenarios = [
+        (24, 40),
+        (28, 40),
+        (24, 160),
+        (28, 160)
+    ]
+
+    simulation_results = []
+
+    for true_mean, sample_size in scenarios:
+
+        # Shift population to the specified true mean
+        shifted_population = (
+            population
+            + (true_mean - np.mean(population))
+        )
+
+        # A fresh generator for each scenario
+        rng = np.random.default_rng(11)
+
+        # Two-sided 5% critical t value
+        critical_t = stats.t.ppf(
+            0.975,
+            df=sample_size - 1
+        )
+
+        rejected = 0
+
+        for _ in range(2000):
+
+            sample = rng.choice(
+                shifted_population,
+                size=sample_size,
+                replace=True
+            )
+
+            sample_mean = np.mean(sample)
+
+            sample_std = np.std(
+                sample,
+                ddof=1
+            )
+
+            standard_error = (
+                sample_std / np.sqrt(sample_size)
+            )
+
+            t_statistic = (
+                (sample_mean - 24)
+                / standard_error
+            )
+
+            if abs(t_statistic) > critical_t:
+                rejected += 1
+
+        rejection_rate = rejected / 2000
+
+        simulation_results.append({
+            "true_mean": true_mean,
+            "sample_size": sample_size,
+            "rejection_rate": rejection_rate
+        })
+
+    error_rates = pd.DataFrame(
+        simulation_results,
+        columns=[
+            "true_mean",
+            "sample_size",
+            "rejection_rate"
+        ]
+    )
+
+    error_rates.to_csv(
+        OUTPUT_DIR / "error_rates.csv",
+        index=False
+    )
+
+    print("\nSimulated Error Rates:")
+    print(error_rates.to_string(index=False))
+
+
+# =========================================================
 # MAIN
-# ---------------------------------------------------------
+# =========================================================
 
 def main():
+
     OUTPUT_DIR.mkdir(
         parents=True,
         exist_ok=True
@@ -492,6 +682,10 @@ def main():
     sampling_and_clt(df)
 
     run_hypothesis_tests(df)
+
+    calculate_confidence_intervals(df)
+
+    simulate_error_rates(df)
 
 
 if __name__ == "__main__":
