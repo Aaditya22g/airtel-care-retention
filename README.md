@@ -61,4 +61,34 @@ Three findings that could significantly affect churn-model reliability are missi
 
 For `monthly_charges_inr`, the plan-wise median imputation method was selected because monthly charges are closely related to the subscriber's plan. In the imputation experiment, the reference MAE values were ₹50.25 for plan-wise median, ₹187.15 for global median, and ₹194.38 for global mean. Choosing global median instead of plan-wise median would increase the average imputation error by approximately ₹136.90 per subscriber, while choosing global mean would increase it by approximately ₹144.13 per subscriber. Global median could be preferable when individual plan groups have very few observations or unreliable distributions, whereas plan-wise median is more suitable when different plans have substantially different charge levels.
 
+## Part B – Relational Layer and SQL Answers
 
+### B-1. SQL Engine Comparison and UNION vs UNION ALL
+
+The execution time comparison was performed for q07 and q08 using SQLite, pandas and DuckDB. Each query was executed 30 times, and the average, median and minimum execution times were recorded in `outputs/engine_comparison.csv`.
+
+SQLite executes queries directly on the relational database and is suitable for structured queries and database operations. Pandas performs calculations in memory using DataFrames and is useful for data manipulation and independent validation. DuckDB is an analytical database engine designed for efficient analytical queries, including aggregations and window functions.
+
+The execution times vary depending on the query, engine overhead and data-processing approach. The benchmark results provide a practical comparison of the three engines for the current dataset.
+
+`UNION ALL` retains all rows, including duplicates, whereas `UNION` removes duplicate rows. Therefore, `UNION ALL` generally requires less processing because it does not perform duplicate elimination. In q05, a subscriber appearing in both the billing and router sets is counted twice by `UNION ALL`, but only once by `UNION`. `INTERSECT` identifies subscribers common to both sets, while `EXCEPT` identifies subscribers present in the billing set but absent from the router set.
+
+### B-2. Database Constraint Tests
+
+Five invalid insert operations were performed to verify that the database constraints were working correctly:
+
+1. **Foreign key – Unknown plan:** An attempt was made to insert a subscriber with a `plan_id` that does not exist in the `plans` table. SQLite raised a foreign key constraint error, preventing subscribers from referencing non-existent plans.
+
+2. **Primary key – Duplicate subscriber ID:** An attempt was made to insert a subscriber with an existing `subscriber_id`. SQLite raised a primary key constraint error, preventing duplicate subscriber records.
+
+3. **Unique – Duplicate phone number:** An attempt was made to insert a subscriber with a phone number already assigned to another subscriber. SQLite raised a UNIQUE constraint error, preventing duplicate phone numbers.
+
+4. **NOT NULL – Missing subscriber name:** An attempt was made to insert a subscriber without providing a name. SQLite raised a NOT NULL constraint error, preventing incomplete subscriber records.
+
+5. **Foreign key – Unknown subscriber:** An attempt was made to insert a ticket associated with a `subscriber_id` that does not exist in the `subscribers` table. SQLite raised a foreign key constraint error, preventing tickets from referencing non-existent subscribers.
+
+All five invalid insert operations were expected to raise `sqlite3.IntegrityError` exceptions. Each test was rolled back to ensure that the database remained unchanged.
+
+A separate defaults test verified that when the corresponding values were omitted, SQLite automatically assigned `country = 'India'` and `support_calls_30d = 0`.
+
+The results of the constraint tests and defaults verification are recorded in `outputs/constraint_tests.csv`.
