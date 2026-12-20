@@ -19,6 +19,66 @@ The project uses synthetic subscriber, plan, monthly usage, support ticket, agen
 pip install -r requirements.txt
 ```
 
+## Complete Project Execution Order
+
+Run all commands from the repository root after installing the required dependencies.
+
+### Environment Setup
+
+```bash
+pip install -r requirements.txt
+```
+
+### Part A – Ingest, Validate and Clean
+
+```bash
+python generate_data.py
+python part_a_ingest.py
+python part_a_clean.py
+python schema_check.py
+```
+
+### Part B – Relational Layer and SQL Answers
+
+```bash
+python build_db.py
+python part_b_reconcile.py
+python run_queries.py
+```
+
+### Part C – Statistical Evidence
+
+```bash
+python part_c_stats.py
+python charts.py
+python -m pytest -q tests/test_charts.py
+```
+
+### Part D – Churn Model
+
+```bash
+python part_d_model.py
+```
+
+### Part E – Care Assistant and Priority Queue
+
+```bash
+python part_e_extract.py
+python rag.py
+python guards.py
+python -m pytest -q tests/test_app.py
+python part_e_queue.py
+```
+
+### Final Test
+
+```bash
+python -m pytest -q
+```
+
+The scripts generate the intermediate datasets, evaluation reports, charts, model outputs, test results and final priority queue under the `data/` and `outputs/` directories.
+
+
 ## Part A – Ingest, Validate and Clean
 
 Part A focuses on ingesting support tickets, auditing subscriber data, validating records against a defined schema, and preparing clean datasets for subsequent analysis and modelling.
@@ -281,3 +341,19 @@ However, this approach pushes down **17 Low-risk tickets** that would have appea
 I would choose the risk-aware queue when the primary objective is to maximise retention impact from a limited number of agent calls. I would choose urgency-only ordering when strict urgency-based service, chronological fairness, or timely resolution for all urgent customers takes priority over predicted churn risk.
 
 *Measured results: `outputs/queue_evaluation.json`.*
+
+
+## Overall Trade-off Ledger
+
+| Part | Alternatives compared | Measured numbers and output file | Choice | What it costs |
+|---|---|---|---|---|
+| A-2 | Plan-wise median, global median and global mean imputation | MAE: ₹50.25, ₹187.15 and ₹194.38 respectively. `outputs/imputation_experiment.csv` | Plan-wise median | Requires sufficient observations within each plan group. |
+| B-1 | SQLite, pandas and DuckDB; UNION vs UNION ALL | 30 executions per query; average, median and minimum timings. `outputs/engine_comparison.csv` | Select the engine based on measured query performance; use UNION ALL when duplicates must be retained. | Performance varies by query and engine; UNION ALL does not remove duplicates. |
+| C-2 | Sample sizes of 40 and 160 | Power at 28 hours: 0.2600 and 0.8915. `outputs/power_simulation.csv` | Sample size 160 | Requires four times as many observations. |
+| C-4 | 1×, 1.5× and 3× IQR | 254, 160 and 34 flagged tickets. `outputs/outlier_comparison.csv` | 1.5× IQR | Some moderately unusual tickets are not flagged, while manual review is still required. |
+| D-2 | Logistic Regression, Decision Tree and KNN | Logistic Regression: AUC 0.878, F1 0.545; Decision Tree AUC 0.671; KNN AUC 0.814. `outputs/model_comparison.csv` | Logistic Regression | May not capture complex nonlinear relationships. |
+| D-3 | No imbalance correction vs class-weighted Logistic Regression | Recall: 0.348 vs 0.758; F1: 0.455 vs 0.500. `outputs/imbalance_comparison.csv` | Class-weighted Logistic Regression | Lower precision and accuracy result in more unnecessary retention calls. |
+| D-4 | F1-optimal threshold 0.25 vs net-value-optimal threshold 0.30 | Net value: ₹26,700 vs ₹27,160. `outputs/threshold_table.csv` | Threshold 0.30 | Some potential churners below the selected threshold will not receive outreach. |
+| E-1 | One extraction attempt vs two vs three | Accepted: 230 vs 293 vs 293; calls: 300 vs 370 vs 377. `outputs/extraction_results.csv` | `max_attempts=2` | Seven tickets remain rejected and require manual review. |
+| E-2 | Article vs window chunking; different k and similarity thresholds | Selected configuration: 19 correct answers, 10 correct refusals, 0 wrong answers and 11 over-refusals. `outputs/retrieval_eval.csv` | Article chunks, k=3, threshold=0.30 | Reduced wrong answers come at the cost of over-refusal. |
+| E-4 | Urgency-only vs risk-aware queue | Churn rate: 12% vs 60.87%; risk-aware lift: 4.39×. `outputs/queue_evaluation.json` | Risk-aware queue | 17 Low-risk tickets from the urgency-only queue are pushed down. |
