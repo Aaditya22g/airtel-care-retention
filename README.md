@@ -222,9 +222,7 @@ The F1-optimal threshold is **0.25**, giving approximately **INR 26,700**. Choos
 
 If the contact cost doubles from INR 500 to INR 1,000, the net value becomes:
 
-\[
-\text{Net Value}=TP\times 1680-(TP+FP)\times 1000
-\]
+Net Value =TP x 1680 -(TP+FP) x 1000
 
 Recalculating the same 13 thresholds moves the optimum to **0.70**, giving approximately **INR 8,880**. Since 0.70 is the highest tested threshold, the optimum may lie beyond the tested range.
 
