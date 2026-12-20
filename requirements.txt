@@ -4,3 +4,4 @@ duckdb
 numpy
 pandas
 scipy
+imbalanced-learn
