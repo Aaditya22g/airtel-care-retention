@@ -176,3 +176,65 @@ A stricter 3 × IQR rule identifies only 34 tickets. Although this reduces the r
 A looser 1 × IQR rule identifies 254 tickets, adding 94 more tickets than the 1.5 × IQR rule. This may catch additional moderately slow cases but increases the manual review workload.
 
 Therefore, the 1.5 × IQR rule is a practical starting point for prioritising unusually slow tickets for investigation.
+
+# Part D — Churn Model, Leakage Check and Outreach Threshold
+
+## D-1. Data Leakage
+
+The two leakage columns are `retention_offer_declined` and `cancellation_reason`.
+
+- `retention_offer_declined` tells us that a subscriber has already been offered a retention deal and declined it.
+- `cancellation_reason` records why a subscriber is cancelling, information generally available only during or after the cancellation process.
+
+Both contain information that would not be available when predicting churn in advance.
+
+**Production check:** Verify that every feature was recorded before the prediction timestamp. This helps catch similar leakage early.
+
+## D-2. Model Selection and Trade-off
+
+I would choose **Logistic Regression (`lr`)**. It achieved the highest cross-validated AUC of **0.878** and an F1-score of **0.545**, with training accuracy of **0.902**. Its training and validation performance are reasonably close.
+
+I would reject:
+
+- **Unrestricted Decision Tree:** Training accuracy is 1.000, but cross-validated AUC is only 0.671, indicating overfitting.
+- **KNN (k=11):** Its cross-validated AUC is 0.814 and F1-score is 0.317, both below Logistic Regression.
+
+Logistic Regression is fast, interpretable and less prone to overfitting. Its main limitation is that it may not capture complex nonlinear relationships.
+
+## D-3. Handling Class Imbalance
+
+I would choose **class-weighted Logistic Regression** for the retention call list.
+
+| Metric | No correction | Class-weight balanced |
+|---|---:|---:|
+| Accuracy | 0.885 | 0.791 |
+| Precision | 0.657 | 0.373 |
+| Recall | 0.348 | 0.758 |
+| F1-score | 0.455 | 0.500 |
+
+Recall improves from **0.348 to 0.758**, helping us identify more subscribers who may churn. The trade-off is lower accuracy and precision, meaning more unnecessary retention calls. I consider this worthwhile because missing a potential churner could cost the business more.
+
+## D-4. Outreach Threshold and Business Economics
+
+The net-value-optimal threshold is **0.30**, giving approximately **INR 27,160** in net value.
+
+The F1-optimal threshold is **0.25**, giving approximately **INR 26,700**. Choosing it would therefore result in a loss of around **INR 460**. Hence, 0.30 is the better business choice.
+
+If the contact cost doubles from INR 500 to INR 1,000, the net value becomes:
+
+\[
+\text{Net Value}=TP\times 1680-(TP+FP)\times 1000
+\]
+
+Recalculating the same 13 thresholds moves the optimum to **0.70**, giving approximately **INR 8,880**. Since 0.70 is the highest tested threshold, the optimum may lie beyond the tested range.
+
+## D-5. Business Interpretation of Coefficients
+
+The coefficients suggest two practical actions:
+
+1. **Improve customer support:** `support_calls_30d` has a positive coefficient of approximately **+0.33**. Subscribers making frequent support calls should receive proactive follow-up to resolve recurring issues.
+2. **Offer better value to high-billing customers:** `monthly_charges_inr` has a positive coefficient of approximately **+0.90**. Reviewing their plans and offering suitable retention benefits may help improve customer satisfaction.
+
+Also, `tenure_months` has a negative coefficient of approximately **−0.43**, indicating that longer-tenure subscribers tend to have lower predicted churn.
+
+**Limitation:** Coefficients show associations, not causation. They do not prove that changing a feature will directly reduce churn.
