@@ -236,3 +236,13 @@ The coefficients suggest two practical actions:
 Also, `tenure_months` has a negative coefficient of approximately **−0.43**, indicating that longer-tenure subscribers tend to have lower predicted churn.
 
 **Limitation:** Coefficients show associations, not causation. They do not prove that changing a feature will directly reduce churn.
+
+# Part E — Care Assistant: Validated Extraction, Grounded Answers, Guard Rails and a Priority Queue
+
+### E-1. Trade-off
+
+The first retry increases accepted extractions from 230 to 293, recovering **63 additional tickets** at the cost of 70 additional model calls (300 to 370). A third attempt recovers no further tickets: acceptance remains at 293, while seven additional calls are consumed (370 to 377). Therefore, **`max_attempts=2` is the preferred setting**, as it captures all recoverable responses without wasting calls on persistent failures.
+
+The seven rejected tickets demonstrate that retries cannot guarantee valid extraction. These failures must be explicitly rejected and routed for manual review rather than silently accepted or repaired.
+
+Prompt cleaning reduces the total input text from **30,747 to 28,469 characters**, saving **2,278 characters (7.41%)**.
