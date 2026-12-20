@@ -357,3 +357,22 @@ I would choose the risk-aware queue when the primary objective is to maximise re
 | E-1 | One extraction attempt vs two vs three | Accepted: 230 vs 293 vs 293; calls: 300 vs 370 vs 377. `outputs/extraction_results.csv` | `max_attempts=2` | Seven tickets remain rejected and require manual review. |
 | E-2 | Article vs window chunking; different k and similarity thresholds | Selected configuration: 19 correct answers, 10 correct refusals, 0 wrong answers and 11 over-refusals. `outputs/retrieval_eval.csv` | Article chunks, k=3, threshold=0.30 | Reduced wrong answers come at the cost of over-refusal. |
 | E-4 | Urgency-only vs risk-aware queue | Churn rate: 12% vs 60.87%; risk-aware lift: 4.39×. `outputs/queue_evaluation.json` | Risk-aware queue | 17 Low-risk tickets from the urgency-only queue are pushed down. |
+
+
+## Decision Memo for the Care Team
+
+I recommend using the risk-aware priority queue to direct limited retention resources towards subscribers with higher predicted churn risk, while continuing to respect ticket urgency when handling customer issues.
+
+The selected class-weighted Logistic Regression model achieved a cross-validated AUC of 0.878 and an F1-score of 0.500. An outreach threshold of 0.30 provides the highest measured net value of approximately ₹27,160. For ticket extraction, `max_attempts=2` is preferred because it increases accepted extractions from 230 to 293 without the additional calls required by a third attempt.
+
+For the care assistant, I recommend article-based retrieval with `k=3` and a similarity threshold of 0.30. This configuration produced 19 correct answers, 10 correct refusals and zero wrong answers in the evaluation.
+
+The risk-aware queue achieved a 60.87% churn rate compared with 12% for the urgency-only queue, representing a 4.39× lift over the overall base churn rate.
+
+Three important risks remain:
+
+1. **Synthetic data:** The results may not represent real Airtel subscriber behaviour or production performance.
+2. **Model limitations:** Churn predictions are estimates, and incorrect predictions may lead to unnecessary calls or missed retention opportunities.
+3. **Assistant limitations:** The mock language model and hash-based embeddings are offline stand-ins, not production-grade language understanding or semantic retrieval systems.
+
+These results should therefore be validated using real operational data and production-grade models before deployment.
