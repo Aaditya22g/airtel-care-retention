@@ -246,3 +246,13 @@ The first retry increases accepted extractions from 230 to 293, recovering **63 
 The seven rejected tickets demonstrate that retries cannot guarantee valid extraction. These failures must be explicitly rejected and routed for manual review rather than silently accepted or repaired.
 
 Prompt cleaning reduces the total input text from **30,747 to 28,469 characters**, saving **2,278 characters (7.41%)**.
+
+### E-2. Grounded Retrieval — Trade-off
+
+The retrieval evaluation shows that increasing the similarity threshold reduces wrong answers but increases over-refusals. For example, with article chunks and k=1, increasing the threshold from 0.15 to 0.30 reduces wrong answers from 1 to 0, but over-refusals increase from 11 to 13. At 0.40, wrong answers remain zero, but over-refusals rise to 23.
+
+Window chunking with k=3 performs poorly because the top three chunks can come from different articles. The mock language model may combine unrelated facts, producing answers that do not belong to the expected gold article. This results in 9 wrong answers at thresholds 0.15–0.25.
+
+The selected configuration is **article chunking, k=3, threshold=0.30**. It produces 19 correct answers, 10 correct refusals, zero wrong answers and 11 over-refusals. The zero-wrong-answer selection rule therefore prioritises reliability at the cost of answering only 19 of the 30 answerable questions.
+
+The hit@1 scores are 0.70 for article chunks and 0.7333 for window chunks. The offline hash embeddings match shared words rather than understanding semantic meaning. Consequently, questions using different words for the same concept may retrieve the wrong article, limiting retrieval accuracy and contributing to over-refusals.
