@@ -2,13 +2,13 @@
 from pathlib import Path
 import json
 
+import numpy as np
 import pandas as pd
 import streamlit as st
 
-from mock_llm import FALLBACK, REFUSAL
+from mock_llm import FALLBACK, REFUSAL, hash_embed
 from guards import guard
-from rag import build_chunks, answer_question, hash_embed
-import numpy as np
+from rag import build_chunks, answer_question
 
 
 ROOT = Path(__file__).resolve().parent
@@ -18,25 +18,19 @@ OUTPUTS = ROOT / "outputs"
 
 @st.cache_resource
 def load_care_resources():
-    """Load retrieval data and build the chunk store once."""
+    """Load the selected RAG configuration and build the chunk store once."""
     articles = pd.read_csv(DATA / "kb_articles.csv")
-
     articles = articles.loc[
         :, ~articles.columns.astype(str).str.startswith("Unnamed:")
     ]
 
-    with open(
-        OUTPUTS / "rag_choice.json",
-        "r",
-        encoding="utf-8",
-    ) as f:
-        choice = json.load(f)
+    with open(OUTPUTS / "rag_choice.json", "r", encoding="utf-8") as file:
+        choice = json.load(file)
 
     chunks = build_chunks(articles, choice["strategy"])
-
-    embeddings = np.vstack([
-        hash_embed(chunk["text"]) for chunk in chunks
-    ])
+    embeddings = np.vstack(
+        [hash_embed(chunk["text"]) for chunk in chunks]
+    )
 
     return chunks, embeddings, choice
 
@@ -51,7 +45,7 @@ def main():
 
     question = st.text_input(
         "Ask the care desk",
-        key="question",
+        key="question"
     )
 
     if st.button("Ask", key="ask"):
@@ -67,27 +61,30 @@ def main():
                 chunks=chunks,
                 embeddings=embeddings,
                 k=int(choice["k"]),
-                threshold=float(choice["threshold"]),
+                threshold=float(choice["threshold"])
             )
 
-            if answer == FALLBACK or answer == REFUSAL:
-                outcome = answer
+            outcome = answer
+
+            if answer in (FALLBACK, REFUSAL):
                 st.error(answer)
             else:
-                outcome = answer
                 st.success(answer)
 
         st.session_state.history.append({
             "question": question,
-            "outcome": outcome,
+            "outcome": outcome
         })
 
-    # Display previous questions and outcomes in the sidebar.
     st.sidebar.title("Conversation History")
 
     for index, item in enumerate(st.session_state.history, start=1):
-        st.sidebar.markdown(f"**{index}. Question:** {item['question']}")
-        st.sidebar.markdown(f"**Outcome:** {item['outcome']}")
+        st.sidebar.markdown(
+            f"**{index}. Question:** {item['question']}"
+        )
+        st.sidebar.markdown(
+            f"**Outcome:** {item['outcome']}"
+        )
         st.sidebar.divider()
 
 
